@@ -26,7 +26,17 @@ export default async function handler(req,res){
  if(results.some(r=>!r.ok))return fail(502,'Αδυναμία ανάγνωσης βάσης — ελέγξτε το SQL migration');
  const [bookings,vehicles,categories,locations,pricing]=await Promise.all(results.map(r=>r.json()));
  if(bookings.length>=1000)return fail(409,'Πάρα πολλές κρατήσεις για αυτή την προβολή');
- return res.json({bookings,vehicles,categories,locations,pricing});
+ // Fetch all bookings independently of the selected calendar month.
+ const allBookings=[];
+ for(let offset=0;;offset+=500){
+   const r=await db(`bookings?select=*,customers(first_name,last_name,email,phone,country,license_type)&order=id&limit=500&offset=${offset}`);
+   if(!r.ok)return fail(502,'Αδυναμία ανάγνωσης λίστας κρατήσεων');
+   const batch=await r.json();
+   allBookings.push(...batch);
+   if(batch.length<500)break;
+   if(allBookings.length>=20000)return fail(409,'Η λίστα υπερβαίνει το όριο προβολής· απαιτείται σελιδοποίηση.');
+ }
+ return res.json({bookings,allBookings,vehicles,categories,locations,pricing});
  }
  const p=req.body;
  if(p?.action==='rates'){
