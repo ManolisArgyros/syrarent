@@ -1,0 +1,1 @@
+GA4 intentionally disabled. At launch: create GA4 web stream, add measurement ID, review CSP, implement consent-gated loading and revocation, exclude admin/API and personal data, update privacy policy, test network before/after consent. Existing consent stored for 180 days in localStorage. No analytics requests in this patch.
