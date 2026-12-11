@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   for(const name of ['pick_up_date','drop_off_date','pick_up_time','drop_off_time']){
    const old=f.elements[name];if(!old)continue;const input=old.cloneNode(false);for(const attr of [...input.attributes])if(attr.name.startsWith('@')||attr.name.startsWith('x-'))input.removeAttribute(attr.name);
    input.removeAttribute('readonly');input.removeAttribute('value');input.classList.remove('datepickerWithoutTime','datepickerOnlyTime');input.type=name.endsWith('_date')?'date':'time';input.required=true;
-   if(input.type==='date'){input.min='2027-01-01';input.max='2027-12-31';input.value='';}else input.value='10:00';old.replaceWith(input);window.SyraDateFields?.enhance(input);
+   if(input.type==='date'){input.min='2027-01-01';input.max='2027-12-31';input.value='';}else input.value='11:00';old.replaceWith(input);window.SyraDateFields?.enhance(input);
   }
   const c=f.querySelector('#cts');if(c){const o=new Option('Scooter 125cc','scooters',true,true);c.replaceChildren(o);c.value='scooters';}
   const b=f.querySelector('button[type=submit]');if(b)b.textContent=el?'ΣΥΝΕΧΕΙΑ ΚΡΑΤΗΣΗΣ':'CONTINUE BOOKING';
