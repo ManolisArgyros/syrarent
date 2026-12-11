@@ -1,6 +1,6 @@
 (()=>{
  const nav=document.getElementById('adminNav'); if(!nav)return;
- const items=[['Αρχική','/admin/index.html'],['Ημερολόγιο','/admin/calendar.html'],['Αιτήματα','/admin/calendar.html?tab=requests'],['Επιβεβαιωμένες','/admin/calendar.html?tab=confirmed'],['Ιστορικό','/admin/calendar.html?tab=history'],['Μηχανάκια','/admin/vehicles.html'],['Τιμοκατάλογος','/admin/calendar.html?tab=pricing'],['Φόρμα κράτησης','/booking/index.html']];
+ const items=[['Αρχική','/admin/index.html'],['Ημερολόγιο','/admin/calendar.html'],['Αιτήματα','/admin/calendar.html?tab=requests'],['Επιβεβαιωμένες','/admin/calendar.html?tab=confirmed'],['Ιστορικό','/admin/calendar.html?tab=history'],['Μηχανάκια','/admin/vehicles.html'],['Τιμοκατάλογος','/admin/calendar.html?tab=pricing'],['Φόρμα κράτησης','/booking/index.html'],['Αντίγραφα ασφαλείας','/admin/backups.html']];
  const current=new URL(location.href);const path=current.pathname==='/admin/'?'/admin/index.html':current.pathname;
  for(const [label,href] of items){const a=document.createElement('a');a.textContent=label;a.href=href;const target=new URL(href,location.origin);if(path===target.pathname&&current.searchParams.get('tab')===target.searchParams.get('tab'))a.setAttribute('aria-current','page');nav.append(a);}
  fetch('/api/admin-users?check=1',{cache:'no-store'}).then(r=>{if(!r.ok)return;const a=document.createElement('a');a.textContent='Διαχειριστές';a.href='/admin/users.html';if(path==='/admin/users.html')a.setAttribute('aria-current','page');nav.append(a);}).catch(()=>{});
