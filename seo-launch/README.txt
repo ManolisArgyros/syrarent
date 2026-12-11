@@ -1,0 +1,1 @@
+DO NOT publish this sitemap until the real domain is migrated and noindex is removed from approved public pages only. Verify canonical host (www or non-www), live URLs, legacy redirects, legal content, blog aliases and Search Console first. Keep admin, API and test booking pages noindex. Draft sitemap excludes individual blog articles pending review.
