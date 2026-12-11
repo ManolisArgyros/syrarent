@@ -1,17 +1,31 @@
-// Static preview: no submissions or backend requests.
-document.addEventListener('submit', function(e) {
-  e.preventDefault(); e.stopImmediatePropagation();
-  const f=e.target, d=f.dataset;
-  if(d.staticForm==='language') { location.href=(f.querySelector('[name=app_lang]')?.value==='el'?d.staticEl:d.staticEn); }
-  else if(d.staticForm==='catalogue') { const c=f.querySelector('#cts')?.value; location.href=c==='cars'?d.staticCars:c==='scooters'?d.staticScooters:d.staticTarget; }
-}, true);
-// Remove legacy cookie banner from static preview
-document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('[x-data]').forEach(function (element) {
-        if (element.getAttribute('x-data').includes('showCookieBar')) {
-            element.remove();
-        }
-    });
-
-    document.body.classList.remove('overflow-hidden');
+// Static staging site: only the new booking page submits requests.
+(()=>{
+const greek=()=>document.documentElement.lang.toLowerCase().startsWith('el');
+const booking=()=>{const u=new URL('/booking/index.html',location.origin);u.searchParams.set('lang',greek()?'el':'en');return u;};
+const loc={'1':'airport','2':'office','3':'port','4':'hotel'};
+function dateTime(date,time){date=(date||'').trim();time=(time||'').trim();const m=date.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(m)date=`${m[3]}-${m[2]}-${m[1]}`;return /^2027-\d{2}-\d{2}$/.test(date)&&/^\d{2}:\d{2}$/.test(time)?date+'T'+time:'';}
+document.addEventListener('submit',function(e){
+ e.preventDefault();e.stopImmediatePropagation();const f=e.target,d=f.dataset;
+ if(d.staticForm==='language'){location.href=f.querySelector('[name=app_lang]')?.value==='el'?d.staticEl:d.staticEn;return;}
+ if(d.staticForm!=='catalogue')return;
+ const get=n=>f.elements[n]?.value||'';const start=dateTime(get('pick_up_date'),get('pick_up_time')),end=dateTime(get('drop_off_date'),get('drop_off_time'));
+ const pickup=loc[get('pick_up_location')],ret=f.elements.same_drop_off_location?.checked?pickup:loc[get('drop_off_location')];
+ if(!pickup||!ret||!start||!end||end<=start){alert(greek()?'Επίλεξε σημεία παραλαβής και επιστροφής και έγκυρες ημερομηνίες του 2027.':'Choose pickup and return locations and valid 2027 dates.');return;}
+ const u=booking();for(const [k,v] of Object.entries({start,end,pickup,return_location:ret}))u.searchParams.set(k,v);location.href=u.href;
+},true);
+document.addEventListener('DOMContentLoaded',()=>{
+ const el=greek();
+ for(const a of document.querySelectorAll('a[href]')){const label=a.textContent.trim().replace(/\s+/g,' ').toUpperCase();if(['BOOK','BOOK NOW','ΚΡΑΤΗΣΗ','ΚΡΑΤΗΣΗ ΤΩΡΑ','ΚΆΝΕ ΚΡΆΤΗΣΗ'].includes(label))a.href=booking().href;}
+ for(const f of document.querySelectorAll('form[data-static-form="catalogue"]')){
+  // Native date/time inputs avoid the legacy calendar's frozen 2026 dates.
+  for(const name of ['pick_up_date','drop_off_date','pick_up_time','drop_off_time']){
+   const old=f.elements[name];if(!old)continue;const input=old.cloneNode(false);for(const attr of [...input.attributes])if(attr.name.startsWith('@')||attr.name.startsWith('x-'))input.removeAttribute(attr.name);
+   input.removeAttribute('readonly');input.removeAttribute('value');input.classList.remove('datepickerWithoutTime','datepickerOnlyTime');input.type=name.endsWith('_date')?'date':'time';input.required=true;
+   if(input.type==='date'){input.min='2027-01-01';input.max='2027-12-31';input.value='';}else input.value='10:00';old.replaceWith(input);
+  }
+  const c=f.querySelector('#cts');if(c){const o=new Option('Scooter 125cc','scooters',true,true);c.replaceChildren(o);c.value='scooters';}
+  const b=f.querySelector('button[type=submit]');if(b)b.textContent=el?'ΣΥΝΕΧΕΙΑ ΚΡΑΤΗΣΗΣ':'CONTINUE BOOKING';
+ }
+ for(const n of document.querySelectorAll('[role=note]'))if(n.textContent.includes('Static preview'))n.textContent=el?'Δοκιμαστική έκδοση – αιτήματα μόνο από διαχειριστές.':'Staging – requests can only be submitted by administrators.';
 });
+})();
