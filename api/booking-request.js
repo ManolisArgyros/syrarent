@@ -21,6 +21,16 @@ export default async function handler(req,res){
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)||p.consent!==true||!['office','port','airport','hotel'].includes(p.pickup)||!['office','port','airport','hotel'].includes(p.return_location)||!['','SYRA2027'].includes(p.promo)||typeof p.request_id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.request_id))return fail(400,'Invalid request');
  let a,z;try{a=utc(p.start);z=utc(p.end);}catch{return fail(400,'Invalid date or ambiguous local time');}if(a<Date.now()||z<=a||z-a>90*86400000)return fail(400,'Invalid rental interval (maximum 90 days)');
  const r=await db('rpc/staging_create_booking_request',{method:'POST',body:JSON.stringify({p:{...Object.fromEntries(['first_name','last_name','email','phone','country','license_type','pickup','return_location','promo','request_id'].map(k=>[k,p[k].trim()])),start:new Date(a).toISOString(),end:new Date(z).toISOString()},actor:u.id})});
- if(!r.ok)return fail(400,'Unable to save request. Check dates, rates and locations.');return res.status(201).json({reference:await r.json(),email_sent:false});
+ if(!r.ok)return fail(400,'Unable to save request. Check dates, rates and locations.');const reference=await r.json();
+ // Staging: fixed recipient, never the address submitted by a customer.
+ let email_sent=false;
+ if(process.env.RESEND_API_KEY&&process.env.RESEND_TEST_TO){
+  try{
+   const mail=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(8000),headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`syrarent-staging/${reference}`},body:JSON.stringify({from:'Syra Rent Test <onboarding@resend.dev>',to:[process.env.RESEND_TEST_TO],subject:'Syra Rent — δοκιμαστικό αίτημα κράτησης',text:`Αποθηκεύτηκε δοκιμαστικό αίτημα.\nΚωδικός: ${reference}\nΔιαχείριση: https://syrarent.vercel.app/admin/calendar.html\nΔεν αποτελεί επιβεβαίωση κράτησης.`})});
+   email_sent=mail.ok;
+   if(!mail.ok)console.warn('Resend staging email rejected',mail.status);
+  }catch{console.warn('Resend staging email unavailable');}
+ }
+ return res.status(201).json({reference,email_sent});
  }catch{return fail(500,'Connection error');}
 }
