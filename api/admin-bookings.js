@@ -1,4 +1,6 @@
-import {getBooking,sendBookingEmail,statusEvent,validLink} from '../lib/booking-email.js';
+import {revenueReport,revenueColumns} from '../lib/revenue.js';
+import {bookingsWorkbook} from '../lib/backup-files.js';
+import {getBooking,sendBookingEmail,statusEvent} from '../lib/booking-email.js';
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  const fail=(n,error)=>res.status(n).json({error});
@@ -17,6 +19,16 @@ export default async function handler(req,res){
  if(!check.ok)return fail(502,'Αδυναμία ελέγχου δικαιωμάτων');
  if(!(await check.json()).length)return fail(403,'Δεν επιτρέπεται η πρόσβαση');
  if(req.method==='GET'){
+ if(req.query?.revenue){
+ const year=req.query.revenue,month=req.query.revenue_month||'';
+ if(typeof year!=='string'||!/^20\d{2}$/.test(year)||typeof month!=='string'||(month&&!/^(0[1-9]|1[0-2])$/.test(month)))return fail(400,'Μη έγκυρη περίοδος');
+ const vr=await db('vehicles?select=id,registration_number&order=id');if(!vr.ok)return fail(502,'Αδυναμία ανάγνωσης στόλου');const vehicles=await vr.json();if(vehicles.length>=1000)return fail(409,'Υπέρβαση ορίου στόλου');
+ const bookings=[];for(let offset=0;;offset+=500){const rr=await db(`bookings?select=id,vehicle_id,status,payment_status,pickup_datetime,total_price,deposit_received,balance_paid,deposit_date,deposit_method,balance_date,balance_method&order=id&limit=500&offset=${offset}`);if(!rr.ok)return fail(502,'Αδυναμία ανάγνωσης οικονομικών στοιχείων — ελέγξτε το SQL');const batch=await rr.json();bookings.push(...batch);if(batch.length<500)break;if(bookings.length>=20000)return fail(409,'Υπέρβαση ορίου αναφοράς');}
+ const report=revenueReport(bookings,vehicles,year,month);
+ if(req.query.format==='xlsx'){const extra=[{month:'Όλες οι περίοδοι',plate:'Χωρίς ημερομηνία πληρωμής',received:report.undated},{month:'Όλες οι περίοδοι',plate:'Επιστραφείσες: εξαιρούνται',received:report.refunded}];const file=bookingsWorkbook([...report.rows,...extra],revenueColumns,'Έσοδα');res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.setHeader('Content-Disposition',`attachment; filename="SyraRent_Revenue_${year}${month?'-'+month:''}.xlsx"`);return res.status(200).send(file);}
+ return res.json(report);
+ }
+
  if(req.query?.email_history){const id=Number(req.query.email_history);if(!Number.isSafeInteger(id)||id<1)return fail(400,'Μη έγκυρη κράτηση');const r=await db(`booking_email_log?booking_id=eq.${id}&select=id,event,status,error,provider_id,created_at&order=created_at.desc&limit=100`);if(!r.ok)return fail(502,'Αδυναμία ανάγνωσης ιστορικού email');return res.json({history:await r.json()});}
  const month=req.query?.month;
  if(typeof month!=='string'||!/^20\d\d-(0[1-9]|1[0-2])$/.test(month))return fail(400,'Μη έγκυρος μήνας');
@@ -45,7 +57,6 @@ export default async function handler(req,res){
  if(!Number.isSafeInteger(p.id)||p.id<1||!['business_request','customer_request','deposit','confirmed','rejected','cancelled'].includes(p.event))return fail(400,'Μη έγκυρη επιλογή email');
  const b=await getBooking(db,`id=eq.${p.id}`);if(!b)return fail(404,'Δεν βρέθηκε κράτηση');
  if(['business_request','customer_request'].includes(p.event)?b.status!=='pending':statusEvent[b.status]!==p.event)return fail(409,'Η κατάσταση κράτησης δεν επιτρέπει αυτό το email');
- if(p.event==='deposit'&&!validLink(b.payment_link))return fail(400,'Αποθηκεύστε έγκυρο τραπεζικό σύνδεσμο HTTPS');
  return res.json(await sendBookingEmail(db,b,p.event,{retry:true}));
  }
  if(p?.action==='rates'){
@@ -54,19 +65,19 @@ export default async function handler(req,res){
  const r=await db('rpc/admin_replace_rates',{method:'POST',body:JSON.stringify({p:rates,actor:user.id})});
  return r.ok?res.json({success:true}):fail(400,'Αποτυχία: ελέγξτε επικαλύψεις περιόδων');
  }
- if(p?.payment_link && (typeof p.payment_link!=='string'||p.payment_link.length>2000||!/^https:\/\//i.test(p.payment_link)))return fail(400,'Ο σύνδεσμος πρέπει να είναι HTTPS');
  if(p?.promo_code && p.promo_code!=='SYRA2027')return fail(400,'Μη έγκυρος κωδικός');
  if(!p||typeof p!=='object'||Array.isArray(p))return fail(400,'Μη έγκυρα στοιχεία');
  const fields=['first_name','last_name','email','phone','country','license_type','notes'];
  for(const k of fields){if(typeof p[k]!=='string'||p[k].length>(k==='notes'?4000:255))return fail(400,'Μη έγκυρο πεδίο: '+k);}
  if(!p.first_name.trim()||!p.last_name.trim()||!/^\S+@\S+\.\S+$/.test(p.email))return fail(400,'Συμπληρώστε όνομα και έγκυρο email');
  for(const k of ['id','vehicle_id','requested_category_id','pickup_location_id','return_location_id'])if(!(p[k]===null&&['id','vehicle_id'].includes(k))&&(!Number.isSafeInteger(p[k])||p[k]<1))return fail(400,'Μη έγκυρη επιλογή');
- for(const k of ['total_price','delivery_fee','deposit_amount','deposit_received'])if(typeof p[k]!=='number'||!Number.isFinite(p[k])||p[k]<0||p[k]>999999)return fail(400,'Μη έγκυρο ποσό');
+ for(const k of ['total_price','delivery_fee','deposit_amount','deposit_received','balance_paid'])if(typeof p[k]!=='number'||!Number.isFinite(p[k])||p[k]<0||p[k]>999999)return fail(400,'Μη έγκυρο ποσό');
  if(!['pending','awaiting_deposit','confirmed','active','completed','cancelled','rejected'].includes(p.status)||!Number.isFinite(Date.parse(p.pickup_datetime))||!Number.isFinite(Date.parse(p.return_datetime))||Date.parse(p.return_datetime)<=Date.parse(p.pickup_datetime))return fail(400,'Μη έγκυρες ημερομηνίες ή κατάσταση');
- if(p.status==='awaiting_deposit'&&!validLink(p.payment_link))return fail(400,'Συμπληρώστε έγκυρο τραπεζικό σύνδεσμο HTTPS');
+ for(const k of ['deposit','balance']){if(!['','bank','cash','card'].includes(p[k+'_method'])||typeof p[k+'_date']!=='string'||(p[k+'_date']&&!/^\d{4}-\d{2}-\d{2}$/.test(p[k+'_date'])))return fail(400,'Μη έγκυρα στοιχεία πληρωμής');}
+ if(p.balance_paid>p.deposit_received||p.deposit_received>p.total_price)return fail(400,'Οι πληρωμές υπερβαίνουν το σύνολο ή δεν συμφωνούν.');
  const previous=p.id?await getBooking(db,`id=eq.${p.id}`):null;
- const r=await db('rpc/admin_save_booking',{method:'POST',body:JSON.stringify({p,actor:user.id})});
- if(!r.ok){const e=await r.json().catch(()=>({})); return fail(e.code==='23P01'?409:400,e.code==='23P01'?'Το μηχανάκι έχει ήδη επιβεβαιωμένη κράτηση σε αυτό το διάστημα.':'Η αποθήκευση απέτυχε. Ελέγξτε όχημα, ποσά και ημερομηνίες.');}
+ const r=await db('rpc/admin_save_booking_finance',{method:'POST',body:JSON.stringify({p,actor:user.id})});
+ if(!r.ok){const e=await r.json().catch(()=>({})); return fail(e.code==='23P01'?409:400,e.code==='23P01'?'Το μηχανάκι έχει ήδη επιβεβαιωμένη κράτηση σε αυτό το διάστημα.':e.message==='Deposit method and date required'?'Συμπληρώστε τρόπο και ημερομηνία προκαταβολής.':e.message==='Balance method and date required'?'Συμπληρώστε τρόπο και ημερομηνία εξόφλησης.':'Η αποθήκευση απέτυχε. Ελέγξτε όχημα, ποσά και ημερομηνίες.');}
  const id=await r.json();let email_status=null;
  if(statusEvent[p.status]&&previous?.status!==p.status){try{const b=await getBooking(db,`id=eq.${id}`);if(b?.status===p.status)email_status=(await sendBookingEmail(db,b,statusEvent[p.status])).status;}catch{email_status='unknown';}}
  return res.json({id,email_status});
