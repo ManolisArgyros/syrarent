@@ -6,7 +6,7 @@ const loc={'1':'airport','2':'office','3':'port','4':'hotel'};
 function dateTime(date,time){date=(date||'').trim();time=(time||'').trim();const m=date.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(m)date=`${m[3]}-${m[2]}-${m[1]}`;return /^2027-\d{2}-\d{2}$/.test(date)&&/^\d{2}:\d{2}$/.test(time)?date+'T'+time:'';}
 document.addEventListener('submit',function(e){
  e.preventDefault();e.stopImmediatePropagation();const f=e.target,d=f.dataset;
- if(d.staticForm==='language'){location.href=f.querySelector('[name=app_lang]')?.value==='el'?d.staticEl:d.staticEn;return;}
+ if(d.staticForm==='language'){const v=f.querySelector('[name=app_lang]')?.value;if(v&&v.startsWith('/')&&!v.startsWith('//'))location.href=v;else location.href=v==='el'?d.staticEl:d.staticEn;return;}
  if(d.staticForm!=='catalogue')return;
  const get=n=>f.elements[n]?.value||'';const start=dateTime(get('pick_up_date'),get('pick_up_time')),end=dateTime(get('drop_off_date'),get('drop_off_time'));
  const pickup=loc[get('pick_up_location')],ret=f.elements.same_drop_off_location?.checked?pickup:loc[get('drop_off_location')];
@@ -26,6 +26,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   const c=f.querySelector('#cts');if(c){const o=new Option('Scooter 125cc','scooters',true,true);c.replaceChildren(o);c.value='scooters';}
   const b=f.querySelector('button[type=submit]');if(b)b.textContent=el?'ΣΥΝΕΧΕΙΑ ΚΡΑΤΗΣΗΣ':'CONTINUE BOOKING';
  }
- for(const n of document.querySelectorAll('[role=note]'))if(n.textContent.includes('Static preview'))n.textContent=el?'Δοκιμαστική έκδοση – Οι κρατήσεις δεν είναι πραγματικές.':'Test mode – No actual reservations are made.';
+ for(const n of document.querySelectorAll('[role=note]'))if(n.textContent.includes('Static preview'))n.textContent=el?'Δοκιμαστική λειτουργία – Οι κρατήσεις δεν είναι πραγματικές.':'Test mode – No actual reservations are made.';
 });
 })();
