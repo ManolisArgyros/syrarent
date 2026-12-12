@@ -40,7 +40,8 @@ export default async function handler(req, res) {
     if (fuel===null || description===null || image===null) return fail(400,'Invalid text fields');
     if (image && !/^https:\/\/[^\s]+$/.test(image) && !/^\/(?!\/)[a-zA-Z0-9_./%\-]+$/.test(image)) return fail(400,'Use an HTTPS image URL or local path');
     const reason=str(b.inactive_reason??'',1000);if(reason===null||(b.status==='inactive'&&!reason))return fail(400,'Συμπληρώστε αιτιολογία απενεργοποίησης.');
-    const data={inactive_reason:b.status==='inactive'?reason:null,brand,model,registration_number:plate||null,category_id:b.category_id,location_id:b.location_id,transmission:b.transmission,status:b.status,seats:b.seats,doors:b.doors,air_condition:b.air_condition,fuel_type:fuel||null,description:description||null,image_url:image||null};
+    const colour=b.fleet_colour??'';if(!['','white','grey'].includes(colour))return fail(400,'Invalid colour');
+    const data={fleet_colour:colour||null,inactive_reason:b.status==='inactive'?reason:null,brand,model,registration_number:plate||null,category_id:b.category_id,location_id:b.location_id,transmission:b.transmission,status:b.status,seats:b.seats,doors:b.doors,air_condition:b.air_condition,fuel_type:fuel||null,description:description||null,image_url:image||null};
     const result=await db(req.method==='PATCH'?`vehicles?id=eq.${id}`:'vehicles',{method:req.method,headers:{Prefer:'return=representation'},body:JSON.stringify(data)});
     if (!result.ok){const e=await result.json().catch(()=>({}));if(e.message==='VEHICLE_HAS_BOOKINGS')return fail(409,'Υπάρχουν ενεργές ή μελλοντικές επιβεβαιωμένες κρατήσεις. Αναθέστε τις σε άλλο μηχανάκι πρώτα.');return fail(result.status===409?409:400,result.status===409?'Duplicate registration number':'Unable to save vehicle; check category, location and values');}
     const rows=await result.json();
