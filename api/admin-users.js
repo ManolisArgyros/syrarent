@@ -20,7 +20,7 @@ export default async function handler(req,res){
  if(!r.ok)return fail(502,'Αδυναμία ελέγχου δικαιωμάτων.');
  if(!(await r.json()).length)return fail(403,'Μόνο ο υπερδιαχειριστής έχει πρόσβαση.');
  if(req.method==='GET'){
- if(req.query?.check==='1')return res.json({allowed:true});
+ if(req.query?.check==='1')return res.json({allowed:true,reset_enabled:process.env.STAGING_ALLOW_RESET==='true'&&req.headers.host==='syrarent.vercel.app'});
  const lr=await db('admin_users?select=user_id,role,active,is_superadmin&order=created_at');
  if(!lr.ok)return fail(502,'Αδυναμία ανάγνωσης λίστας.');
  const rows=await lr.json();

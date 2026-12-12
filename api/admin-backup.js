@@ -12,7 +12,10 @@ export default async function handler(req,res){
  if(!url||!pub||!key)return fail(503,'Η υπηρεσία δεν είναι διαθέσιμη.');
  const p=req.body;
  if(p?.month!==undefined&&(p.kind!=='excel'||!Number.isInteger(p.year)||typeof p.month!=='string'||! /^(0[1-9]|1[0-2])$/.test(p.month)))return fail(400,'Μη έγκυρος μήνας.');
- if(!p||!['excel','business'].includes(p.kind)||!(p.year===null||(Number.isInteger(p.year)&&p.year>=2000&&p.year<=2100))||(p.kind==='business'&&p.year!==null))return fail(400,'Μη έγκυρη επιλογή.');
+ const reset=p?.kind==='reset';
+ const enabled=process.env.STAGING_ALLOW_RESET==='true'&&req.headers.host==='syrarent.vercel.app';
+ if(reset&&(!enabled||p.confirmation!=='ΔΙΑΓΡΑΦΗ'))return fail(403,'Ο καθαρισμός δεν επιτρέπεται.');
+ if(!reset&&(!p||!['excel','business'].includes(p.kind)||!(p.year===null||(Number.isInteger(p.year)&&p.year>=2000&&p.year<=2100))||(p.kind==='business'&&p.year!==null)))return fail(400,'Μη έγκυρη επιλογή.');
  try{
  const cookie=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin_session='));
  if(!cookie)return fail(401,'Απαιτείται σύνδεση.');
@@ -24,6 +27,7 @@ export default async function handler(req,res){
  const access=await db(`admin_users?user_id=eq.${actor.id}&active=eq.true&role=eq.admin&select=user_id`);
  if(!access.ok)return fail(502,'Αδυναμία ελέγχου πρόσβασης.');
  if(!(await access.json()).length)return fail(403,'Δεν επιτρέπεται η πρόσβαση.');
+ if(reset){const sup=await db(`admin_users?user_id=eq.${actor.id}&active=eq.true&role=eq.admin&is_superadmin=eq.true&select=user_id`);if(!sup.ok||!(await sup.json()).length)return fail(403,'Μόνο ο υπερδιαχειριστής.');const rr=await db('rpc/admin_reset_test_data',{method:'POST',body:JSON.stringify({p_actor:actor.id,p_confirmation:p.confirmation})});if(!rr.ok)return fail(409,'Ο καθαρισμός απέτυχε. Δεν ολοκληρώθηκε η συναλλαγή.');return res.json({success:true,deleted:await rr.json()});}
  const r=await db('rpc/admin_export_backup',{method:'POST',body:JSON.stringify({p_kind:p.kind,p_year:p.year,p_actor:actor.id})});
  if(!r.ok)return fail(502,'Η δημιουργία αντιγράφου απέτυχε. Ελέγξτε το SQL migration.');
  const raw=await r.text();const result=JSON.parse(raw);

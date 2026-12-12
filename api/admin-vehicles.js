@@ -35,13 +35,14 @@ export default async function handler(req, res) {
     const str = (v,max) => typeof v==='string' && v.trim().length<=max ? v.trim() : null;
     const integer = (v,min,max) => Number.isInteger(v) && v>=min && v<=max;
     const brand=str(b.brand,100), model=str(b.model,100), plate=str(b.registration_number,30);
-    if (!brand || !model || plate===null || !integer(b.category_id,1,Number.MAX_SAFE_INTEGER) || (b.location_id!==null && !integer(b.location_id,1,Number.MAX_SAFE_INTEGER)) || !['manual','automatic'].includes(b.transmission) || !['active','inactive','maintenance'].includes(b.status) || !integer(b.seats,1,100) || !integer(b.doors,0,20) || typeof b.air_condition!=='boolean') return fail(400,'Invalid vehicle fields');
+    if (!brand || !model || plate===null || !integer(b.category_id,1,Number.MAX_SAFE_INTEGER) || (b.location_id!==null && !integer(b.location_id,1,Number.MAX_SAFE_INTEGER)) || !['manual','automatic'].includes(b.transmission) || !['active','inactive'].includes(b.status) || !integer(b.seats,1,100) || !integer(b.doors,0,20) || typeof b.air_condition!=='boolean') return fail(400,'Invalid vehicle fields');
     const fuel=str(b.fuel_type,30), description=str(b.description,5000), image=str(b.image_url,1000);
     if (fuel===null || description===null || image===null) return fail(400,'Invalid text fields');
     if (image && !/^https:\/\/[^\s]+$/.test(image) && !/^\/(?!\/)[a-zA-Z0-9_./%\-]+$/.test(image)) return fail(400,'Use an HTTPS image URL or local path');
-    const data={brand,model,registration_number:plate||null,category_id:b.category_id,location_id:b.location_id,transmission:b.transmission,status:b.status,seats:b.seats,doors:b.doors,air_condition:b.air_condition,fuel_type:fuel||null,description:description||null,image_url:image||null};
+    const reason=str(b.inactive_reason??'',1000);if(reason===null||(b.status==='inactive'&&!reason))return fail(400,'Συμπληρώστε αιτιολογία απενεργοποίησης.');
+    const data={inactive_reason:b.status==='inactive'?reason:null,brand,model,registration_number:plate||null,category_id:b.category_id,location_id:b.location_id,transmission:b.transmission,status:b.status,seats:b.seats,doors:b.doors,air_condition:b.air_condition,fuel_type:fuel||null,description:description||null,image_url:image||null};
     const result=await db(req.method==='PATCH'?`vehicles?id=eq.${id}`:'vehicles',{method:req.method,headers:{Prefer:'return=representation'},body:JSON.stringify(data)});
-    if (!result.ok) return fail(result.status===409?409:400,result.status===409?'Duplicate registration number':'Unable to save vehicle; check category, location and values');
+    if (!result.ok){const e=await result.json().catch(()=>({}));if(e.message==='VEHICLE_HAS_BOOKINGS')return fail(409,'Υπάρχουν ενεργές ή μελλοντικές επιβεβαιωμένες κρατήσεις. Αναθέστε τις σε άλλο μηχανάκι πρώτα.');return fail(result.status===409?409:400,result.status===409?'Duplicate registration number':'Unable to save vehicle; check category, location and values');}
     const rows=await result.json();
     if (!rows.length) return fail(404,'Vehicle not found');
     return res.status(req.method==='POST'?201:200).json({vehicle:rows[0]});
