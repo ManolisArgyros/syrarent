@@ -11,6 +11,7 @@ export default async function handler(req,res){
  const url=process.env.SUPABASE_URL,pub=process.env.SUPABASE_PUBLISHABLE_KEY,key=process.env.SUPABASE_SECRET_KEY;
  if(!url||!pub||!key)return fail(503,'Η υπηρεσία δεν είναι διαθέσιμη.');
  const p=req.body;
+ if(p?.month!==undefined&&(p.kind!=='excel'||!Number.isInteger(p.year)||typeof p.month!=='string'||! /^(0[1-9]|1[0-2])$/.test(p.month)))return fail(400,'Μη έγκυρος μήνας.');
  if(!p||!['excel','business'].includes(p.kind)||!(p.year===null||(Number.isInteger(p.year)&&p.year>=2000&&p.year<=2100))||(p.kind==='business'&&p.year!==null))return fail(400,'Μη έγκυρη επιλογή.');
  try{
  const cookie=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin_session='));
@@ -29,7 +30,9 @@ export default async function handler(req,res){
  const stamp=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Athens',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(result.created_at)).replace(' ','_').replaceAll(':','-');
  let file,name,mime;
  if(p.kind==='excel'){
-   file=bookingsWorkbook(result.rows);name=`SyraRent_Bookings_${p.year??'ALL'}_${stamp}.xlsx`;mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+   const localMonth=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Athens',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+   let rows=result.rows;if(p.month){const start=`${p.year}-${p.month}-01 00:00:00`,end=new Date(Date.UTC(p.year,Number(p.month),1)).toISOString().slice(0,10)+' 00:00:00';rows=rows.filter(b=>localMonth.format(new Date(b.pickup_datetime))<end&&localMonth.format(new Date(b.return_datetime))>start);}
+   file=bookingsWorkbook(rows);name=`SyraRent_Bookings_${p.year??'ALL'}${p.month?'-'+p.month:''}_${stamp}.xlsx`;mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
  }else{
    if(result.format!=='syrarent-business-data-v1'||!result.tables)throw Error('Invalid snapshot');
    file=zipFiles({'business-data.json':raw,'README.txt':'Syra Rent — Επιχειρησιακό αντίγραφο δεδομένων\n\nΠεριέχει 12 πίνακες επιχειρησιακών δεδομένων, μαζί με πληροφορίες στηλών και περιορισμών. Δεν είναι pg_dump και δεν επαναφέρει αυτόνομα τη δομή της βάσης. Δεν περιλαμβάνει Supabase Auth, λογαριασμούς διαχειριστών, συνεδρίες, προσωρινούς μηχανισμούς προστασίας, μυστικά Vercel ή αρχεία Storage.\nΓια επαναφορά χρειάζονται το συμβατό σχήμα, αντιστοίχιση χρηστών Auth, έλεγχος ξένων κλειδιών και ακολουθιών, και δοκιμή σε ξεχωριστή βάση.\nΠεριέχει προσωπικά δεδομένα. Φυλάξτε το σε προστατευμένο χώρο.\n'});

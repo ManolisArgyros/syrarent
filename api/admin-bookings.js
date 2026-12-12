@@ -41,6 +41,15 @@ export default async function handler(req,res){
  const [bookings,vehicles,categories,locations,pricing]=await Promise.all(results.map(r=>r.json()));
  if(bookings.length>=1000)return fail(409,'Πάρα πολλές κρατήσεις για αυτή την προβολή');
  // Fetch all bookings independently of the selected calendar month.
+ if(req.query.format==='calendar-xlsx'){
+ const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Athens',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+ const count=new Date(Date.UTC(y,m,0)).getUTCDate(), days=Array.from({length:count},(_,i)=>`${month}-${String(i+1).padStart(2,'0')}`);
+ const normalized=bookings.map(b=>({...b,a:fmt.format(new Date(b.pickup_datetime)),z:fmt.format(new Date(b.return_datetime))}));
+ const active=b=>['confirmed','active'].includes(b.status), overlap=(b,d)=>b.a<new Date(Date.parse(d+'T00:00Z')+86400000).toISOString().slice(0,10)+' 00:00:00'&&b.z>d+' 00:00:00';
+ const rows=[{plate:'Αιτήματα',cells:days.map(d=>normalized.filter(b=>['pending','awaiting_deposit'].includes(b.status)&&overlap(b,d)).length)},...vehicles.map(v=>({plate:v.registration_number,cells:days.map(d=>normalized.some(b=>active(b)&&b.vehicle_id===v.id&&overlap(b,d))?'Δεσμευμένο':v.status==='active'?'Ελεύθερο':'Μη ενεργό')})),{plate:'Ελεύθερα όλη μέρα',cells:days.map(d=>vehicles.filter(v=>v.status==='active'&&!normalized.some(b=>active(b)&&b.vehicle_id===v.id&&overlap(b,d))).length)}];
+ const columns=[['Πινακίδα',r=>r.plate,25],...days.map((d,i)=>[d.split('-').reverse().join('/'),r=>r.cells[i],17])];
+ const file=bookingsWorkbook(rows,columns,'Ημερολόγιο');res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.setHeader('Content-Disposition',`attachment; filename="SyraRent_Calendar_${month}.xlsx"`);return res.status(200).send(file);
+ }
  const allBookings=[];
  for(let offset=0;;offset+=500){
    const r=await db(`bookings?select=*,customers(first_name,last_name,email,phone,country,license_type)&order=id&limit=500&offset=${offset}`);
