@@ -7,6 +7,19 @@ const panel=document.createElement('section');panel.id='syra-cookie-panel';panel
 const title=document.createElement('strong');title.textContent=t.title;panel.append(title);const desc=document.createElement('p');desc.textContent=t.desc;panel.append(desc);
 const privacy=document.createElement('a');privacy.href=greek?'/el/privacy.html':'/privacy.html';privacy.textContent=t.privacy;privacy.style.cssText='text-decoration:underline;color:#222';panel.append(privacy);
 const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:12px';for(const [label,value] of [[t.no,false],[t.yes,true]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='flex:1 1 150px;border:1px solid #a34d30;background:#fff;color:#71351f;border-radius:5px;padding:12px;cursor:pointer;font:inherit';b.onclick=()=>save(value);actions.append(b)}panel.append(actions);document.body.append(panel);panel.hidden=!!read();
-const settings=document.createElement('button');settings.type='button';settings.textContent=t.settings;settings.style.cssText='display:block;margin:10px auto 35px;padding:8px 12px;color:inherit;text-decoration:underline;background:transparent;border:0;cursor:pointer;font:inherit';settings.onclick=()=>{panel.hidden=false;panel.querySelector('button').focus()};(document.querySelector('footer')||document.body).append(settings);
+const settings=document.createElement('button');settings.type='button';settings.textContent=t.settings;settings.style.cssText='display:block;margin:10px auto 35px;padding:8px 12px;color:inherit;text-decoration:underline;background:transparent;border:0;cursor:pointer;font:inherit';settings.onclick=()=>{panel.hidden=false;panel.querySelector('button').focus()};const footer=document.querySelector('footer');
+if(footer){
+ const copyright='© 2027 Syrarent.gr • All rights reserved.';
+ const credit='Κατασκευή ιστοσελίδας Μανώλης Αργυρός';
+ const row=[...footer.querySelectorAll('div')].find(el=>el.children.length===2 && el.children[0].textContent.trim()===copyright && el.children[1].textContent.includes('Μανώλης Αργυρός'));
+ const bottom=row||document.createElement('div');
+ bottom.className='syra-footer-bottom';
+ const left=document.createElement('span');left.textContent=copyright;
+ const right=document.createElement('span');right.textContent=credit;
+ settings.style.cssText='display:inline-block;margin:0;padding:4px 0;color:inherit;text-decoration:underline;background:transparent;border:0;cursor:pointer;font:inherit;white-space:nowrap';
+ bottom.replaceChildren(left,settings,right);
+ if(!row){const previous=[...footer.querySelectorAll('p')].find(el=>el.textContent.includes(copyright)&&el.textContent.includes('Μανώλης Αργυρός'));if(previous)previous.replaceWith(bottom);else footer.append(bottom);}
+ const style=document.createElement('style');style.textContent='.syra-footer-bottom{box-sizing:border-box;width:100%;max-width:1280px;margin:0 auto;padding:12px 16px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;font-size:13px;line-height:1.5}.syra-footer-bottom>span:first-child{text-align:left}.syra-footer-bottom>span:last-child{text-align:right}@media(max-width:700px){.syra-footer-bottom{grid-template-columns:1fr;gap:6px;justify-items:center}.syra-footer-bottom>span:first-child,.syra-footer-bottom>span:last-child{text-align:center}}';document.head.append(style);
+}else document.body.append(settings);
 // Analytics intentionally not loaded. Final launch requires measurement ID, CSP review and consent-gated loader.
 })();
