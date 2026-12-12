@@ -1,0 +1,11 @@
+/* Keep the original Syra Rent header stylesheet and geometry. */
+.syra-local-header .mega-menu[hidden],.syra-local-header .dropdown-content[hidden],.syra-local-header .syra-mobile-language[hidden]{display:none!important}
+.syra-local-header .dropdown-content{left:auto;right:0;top:26px}
+.syra-local-header .syra-mobile-language{position:absolute;top:100%;left:0;right:0;background:var(--main);padding:16px;box-shadow:0 6px 12px #0003;z-index:400}
+.syra-local-header .syra-mobile-language a{display:flex;align-items:center;padding:10px;color:var(--primary)!important}
+.syra-local-header .syra-mobile-language a[aria-current=page]{font-weight:bold}
+.syra-local-header [role=button]:focus-visible{outline:2px solid var(--secondary);outline-offset:3px}
+.syra-local-header .book-now-btn{white-space:nowrap}
+.syra-local-header .mega-menu>ul{overflow-y:auto;max-height:calc(100dvh - 75px)}
+@media(min-width:1025px){.syra-local-header .mega-menu>ul{overflow:visible;max-height:none}}
+@media(max-width:1024px){.syra-local-header .mega-menu{position:fixed;top:var(--syra-header-height,71px);height:calc(100dvh - var(--syra-header-height,71px));overflow:auto}.syra-local-header .mega-menu>ul{height:auto;max-height:none}.syra-local-header .mega-menu .syra-mobile-trigger{position:static;margin:18px 0}.syra-local-header .book-now-btn{white-space:normal}}
