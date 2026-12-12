@@ -26,6 +26,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   const c=f.querySelector('#cts');if(c){const o=new Option('Scooter 125cc','scooters',true,true);c.replaceChildren(o);c.value='scooters';}
   const b=f.querySelector('button[type=submit]');if(b)b.textContent=el?'ΣΥΝΕΧΕΙΑ ΚΡΑΤΗΣΗΣ':'CONTINUE BOOKING';
  }
- for(const n of document.querySelectorAll('[role=note]'))if(n.textContent.includes('Static preview'))n.textContent=el?'Δοκιμαστική έκδοση – αιτήματα μόνο από διαχειριστές.':'Staging – requests can only be submitted by administrators.';
+ for(const n of document.querySelectorAll('[role=note]'))if(n.textContent.includes('Static preview'))n.textContent=el?'Δοκιμαστική έκδοση – Οι κρατήσεις δεν είναι πραγματικές.':'Test mode – No actual reservations are made.';
 });
 })();
